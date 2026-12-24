@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Man Searching for Meaning — Itamar Vigdorovich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4f0e5;background:#080808;font:16px Arial,sans-serif}main{position:relative;height:100svh;min-height:380px;display:grid;place-items:center;overflow:hidden}video{position:absolute;width:100%;height:100%;object-fit:contain;opacity:0}
+article{position:relative;width:min(88vw,810px);text-align:center}
+svg{width:min(22vw,17vh,150px);color:#e0593c}
+h1{font:normal clamp(38px,min(9.5vw,10vh),96px)/.98 Georgia,serif;letter-spacing:-.053em;margin:4vh auto}i{font-weight:normal}
+p{font:clamp(14px,2.1vh,19px)/1.55 Georgia,serif;color:#beb9ae;margin:0}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;color:inherit;background:#111;border:1px solid #777;border-radius:40px;padding:12px 23px;cursor:pointer}button:hover,button:focus-visible{background:#f4f0e5;color:#111}
+#start{margin:4vh auto 2vh;min-width:142px}#start:before{content:'▶';font-size:12px;margin-right:12px;color:#e0593c}
+select{display:block;margin:auto;background:#080808;font-size:13px;color:#ccc;border:0;padding:6px}
+#bar{position:absolute;bottom:0;width:100%;display:flex;align-items:center;gap:14px;padding:36px 4vw 18px;background:linear-gradient(transparent,#000b);transition:opacity .3s}
+#bar button{font-size:14px;padding:9px 14px}progress{flex:1;width:0;accent-color:#e0593c;height:5px}time{font:13px monospace}#msg{font:14px/1.5 Arial;color:#edaf95;margin-top:6px}
+[hidden]{display:none!important}.quiet{cursor:none}.quiet #bar:not(:focus-within){opacity:0;pointer-events:none}
+@media(max-height:530px){svg{display:none}h1{margin:12px auto;font-size:38px}#start{margin:12px auto 6px}}
+.credits{margin-top:2.5vh;font-size:clamp(14px,1.85vh,17px)}main{min-height:420px}@media(max-height:620px){svg{display:none}h1{margin:16px auto}#start{margin:16px auto 6px}}
+</style>
+<main id="screening">
+<video playsinline muted preload="none" disablepictureinpicture aria-label="Man with a Movie Camera"></video>
+<article>
+<svg viewBox="0 0 120 105" aria-hidden="true"><defs><g id="iris"><path fill="currentColor" d="M60 3A50 50 0 0 1 102 26L54 26 36 57Z"/></g></defs>
+<use href="#iris"/><use href="#iris" transform="rotate(60 60 53)"/><use href="#iris" transform="rotate(120 60 53)"/><use href="#iris" transform="rotate(180 60 53)"/><use href="#iris" transform="rotate(240 60 53)"/><use href="#iris" transform="rotate(300 60 53)"/></svg>
+<h1>Man Searching<br><i>for Meaning</i></h1>
+<p>A reflection on Viktor Frankl’s <i>Man’s Search for Meaning</i></p>
+<p class="credits">Music by Itamar Vigdorovich<br>Based on Robert Schumann’s <i>Nordisches Lied</i>, Op. 68, No. 41<br>Film by Dziga Vertov · <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Man_With_A_Movie_Camera_(Dziga_Vertov,_1929).webm"><i>Man with a Movie Camera</i> (1929)</a></p>
+<button id="start">Play</button>
+<div role="status" id="msg"></div>
+</article>
+<div id="bar" hidden><button id="toggle">Pause</button><progress value="0" max="1" aria-label="Track progress"></progress><time>0:00</time><button id="reset">New take</button><button id="expand" aria-label="Full screen">⛶</button></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),v=$('video'),card=$('article'),start=$('#start'),bar=$('#bar'),toggle=$('#toggle'),msg=$('#msg'),main=$('main');
+const film='https://upload.wikimedia.org/wikipedia/commons/5/52/Man_With_A_Movie_Camera_%28Dziga_Vertov%2C_1929%29.webm';
+const tracks={full:'full.mp3'};
+let ctx,source,buffer,offset,previous=-1,active=false,playing=false,hide,run=0,clock;
+function choose(duration,length,last){
+ const count=Math.floor(duration-length-1);
+ if(!Number.isFinite(count)||count<2)throw Error('Film unavailable');
+ if(last<0||last>=count)return Math.floor(Math.random()*count);
+ const n=Math.floor(Math.random()*(count-1));return n>=last?n+1:n
+}
+function ready(){
+ return new Promise((resolve,reject)=>{
+ const timer=setTimeout(fail,45000);
+ function clear(){clearTimeout(timer);v.removeEventListener('error',fail);v.removeEventListener('canplay',check);v.removeEventListener('seeked',check)}
+ function check(){if(!v.seeking&&v.readyState>=3){clear();resolve()}}
+ function fail(){clear();reject(Error('Film unavailable'))}
+ v.addEventListener('error',fail);v.addEventListener('canplay',check);v.addEventListener('seeked',check);check()
+ })
+}
+function stopSound(){if(source){source.stop();source.disconnect();source=null}}
+function sound(){
+ stopSound();const t=Math.max(0,v.currentTime-offset);if(t>=buffer.duration)return;
+ source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);clock=ctx.currentTime-t;source.start(0,t)
+}
+function show(){main.classList.remove('quiet');clearTimeout(hide);if(playing)hide=setTimeout(()=>main.classList.add('quiet'),2100)}
+function end(error=''){
+ ++run;active=playing=false;stopSound();v.pause();v.style.opacity=0;show();bar.hidden=true;card.hidden=false;
+ start.disabled=false;start.textContent=error?'Try again':'Watch again';msg.textContent=error
+}
+function frame(id){
+ if(id!==run)return;
+ const t=Math.max(0,v.currentTime-offset),left=buffer.duration-t;
+ if(left<=0)return end();
+ if(source&&Math.abs(ctx.currentTime-clock-t)>.22)sound();
+ v.style.opacity=Math.min(1,left/1.5);
+ $('progress').value=t/buffer.duration;$('time').textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ requestAnimationFrame(()=>frame(id))
+}
+async function begin(){
+ if(start.disabled)return;
+ const id=++run;
+ start.disabled=true;start.textContent='Loading…';msg.textContent='';
+ try{
+ ctx??=new AudioContext();await ctx.resume();
+ if(!v.src||v.error){v.src=film;v.preload='auto';v.load()}
+ const data=tracks.full;
+ const [audio]=await Promise.all([fetch(data).then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()}).then(x=>ctx.decodeAudioData(x)),ready()]);
+ if(run!==id)return;
+ buffer=audio;offset=choose(v.duration,buffer.duration,previous);v.currentTime=offset;await ready();
+ if(run!==id)return;
+ previous=offset;active=playing=true;card.hidden=true;bar.hidden=false;toggle.textContent='Pause';show();
+ await v.play();frame(id)
+ }catch(e){if(run===id&&(!active||playing))end('Could not load the film or recording. Check your connection and try again.')}
+}
+function pause(){playing=false;stopSound();v.pause();toggle.textContent='Resume';show()}
+async function flip(){if(!active)return;if(playing)return pause();playing=true;toggle.textContent='Pause';show();try{await ctx.resume();await v.play()}catch{if(playing)pause()}}
+v.onplaying=()=>{if(active&&playing)sound()};v.onwaiting=stopSound;
+v.onpause=()=>{if(active&&v.paused&&playing)pause()};
+v.onerror=()=>{if(active)end('The film stream stopped. Please try again.')};
+v.onended=()=>end();start.onclick=begin;toggle.onclick=flip;v.onclick=flip;
+$('#reset').onclick=()=>{end();begin()};
+$('#expand').hidden=!document.fullscreenEnabled;
+$('#expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();
+main.onpointermove=main.onpointerdown=show;
+document.onvisibilitychange=()=>{if(document.hidden&&active)pause()};
+document.onkeydown=e=>{if(e.code==='Space'&&active&&!e.target.closest('button,select')){e.preventDefault();flip()}};
+</script></html>
